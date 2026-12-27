@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#050307"><title>Rose for you</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050307;color:#fff;font-family:ui-monospace,Consolas,monospace}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ui{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 68% 43%,transparent 15%,#05030755 65%,#050307 100%)}
+.code{position:absolute;left:3vw;top:7vh;color:#ff3157;font-size:clamp(9px,1.3vw,13px);line-height:1.75;text-shadow:0 0 9px #f13b5a77;white-space:pre}
+.top{position:absolute;top:18px;width:100%;text-align:center;font-family:Arial,sans-serif;text-shadow:0 0 18px #f23a6b}
+.top h1{font-size:clamp(23px,6vw,32px);margin:0}.top p{font-size:11px;color:#d9a8b8}
+.controls{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:10px;padding:0 16px}
+button{pointer-events:auto;border:1px solid #a62b50;border-radius:14px;padding:13px 20px;background:#401020;color:#ffe4ec;font-weight:700}
+button.alt{background:#160b13;border-color:#65223a}
+@media(max-width:600px){.code{top:78px;left:12px;font-size:9px;opacity:.72}.top{top:14px}.controls{bottom:max(20px,env(safe-area-inset-bottom))}}
+</style></head><body>
+<canvas id="c"></canvas><div class="ui"></div>
+<div class="top"><h1>🌹 Для тебя</h1><p>Коснись и поверни розу</p></div>
+<pre class="code">import numpy as np
+import pygame as pg
+
+def rose(t):
+    n = 5
+    r = np.sin(n * t)
+    x = r * np.cos(t)
+    y = r * np.sin(t)
+    z = np.sin(t * 0.5)
+
+    return x, y, z</pre>
+<div class="controls"><button id="bloom">Раскрыть розу</button><button class="alt" id="scatter">Рассыпать</button></div>
+<script>
+(()=>{const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();tg.setHeaderColor?.('#050307');tg.setBackgroundColor?.('#050307')}
+const c=document.getElementById('c'),ctx=c.getContext('2d');let w,h,dpr,rot=0,drag=false,lastX=0,lastY=0,tilt=0,scatter=0,target=0,open=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=w*dpr;c.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const rand=(a,b)=>a+Math.random()*(b-a),P=[];
+function add(x,y,z,glow=0){P.push({x,y,z,glow,phase:rand(0,6.28),seed:rand(.4,1.5)})}
+// Build rose layers as dotted curved petals.
+for(let L=0;L<7;L++){let count=5+L,base=.10+L*.09,len=.34+L*.055;for(let p=0;p<count;p++){let a0=p*Math.PI*2/count+L*.43;for(let i=0;i<230;i++){let u=rand(.015,.99),v=rand(-1,1),edge=Math.pow(Math.sin(Math.PI*u),.72),ang=a0+(u-.48)*.8+v*edge*.53,r=base+len*u;
+let x=r*Math.cos(ang)+v*.10*edge*Math.cos(ang+Math.PI/2),y=r*Math.sin(ang)+v*.10*edge*Math.sin(ang+Math.PI/2),z=L*.025+.16*Math.sin(Math.PI*u)-.12*u*u+.075*v*v*edge;
+add(x,y,z,Math.random()>.92?1:0)}}}
+for(let i=0;i<1200;i++){let t=i/1200,a=t*Math.PI*8,r=.02+.22*t;add(r*Math.cos(a),r*Math.sin(a),.08+.1*Math.sin(t*Math.PI*3),i%8===0?1:0)}
+// stem and leaves
+for(let i=0;i<600;i++){let t=i/600;add(.035*Math.sin(t*5),-.32-2.05*t,-.04,Math.random()>.9?1:0)}
+for(let s of [-1,1])for(let i=0;i<250;i++){let u=rand(0,1),v=rand(-1,1);add(s*(.04+.72*u),-1.08-.22*u+v*.16*Math.sin(Math.PI*u),.015,Math.random()>.92?1:0)}
+const dust=Array.from({length:260},()=>({x:rand(-2.5,2.5),y:rand(-3,3),z:rand(-1,1),p:rand(0,6.28)}));
+function frame(ms){requestAnimationFrame(frame);let t=ms*.001;scatter+=(target-scatter)*.035;rot+=drag?0:.002;ctx.clearRect(0,0,w,h);
+let cx=w*.62,cy=h*.47,scale=Math.min(w*.31,h*.27);if(w<600){cx=w*.58;cy=h*.48;scale=Math.min(w*.39,h*.235)}
+let glow=ctx.createRadialGradient(cx,cy,4,cx,cy,scale*1.6);glow.addColorStop(0,'#65102744');glow.addColorStop(1,'#05030700');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+let ca=Math.cos(rot),sa=Math.sin(rot),ct=Math.cos(tilt),st=Math.sin(tilt);
+const projected=[];for(let q of P){let x=q.x*(.45+.55*open),y=q.y*(.45+.55*open),z=q.z;let xr=x*ca-y*sa,yr=x*sa+y*ca,yy=yr*ct-z*st,zz=yr*st+z*ct;
+let a=q.phase+t*.8,dd=scatter*(.25+(q.seed%1)*.8);xr+=Math.cos(a)*dd;yy+=Math.sin(a)*dd;zz+=Math.sin(a*1.7)*dd*.5;
+let persp=1/(1.65+zz),px=cx+xr*scale*2.15*persp,py=cy-yy*scale*2.15*persp;
+projected.push({px,py,z:zz,g:q.glow,depth:persp})}
+projected.sort((a,b)=>a.depth-b.depth);
+for(let q of projected){let r=q.g?1.5:0.85;ctx.fillStyle=q.g?'#ffb0c6':'#ff244f';ctx.globalAlpha=q.g?.96:.58+Math.min(.35,q.depth*.12);ctx.beginPath();ctx.arc(q.px,q.py,r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+for(let q of dust){let x=cx+(q.x+Math.sin(t*.3+q.p)*.06)*scale*1.7,y=cy+(q.y+Math.cos(t*.25+q.p)*.06)*scale*1.8;ctx.fillStyle='#ff315b';ctx.globalAlpha=.35;ctx.fillRect(x,y,1.5,1.5)}ctx.globalAlpha=1}
+requestAnimationFrame(frame);
+c.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointermove',e=>{if(!drag)return;rot+=(e.clientX-lastX)*.009;tilt=Math.max(-.55,Math.min(.55,tilt+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY});
+for(let ev of ['pointerup','pointercancel'])c.addEventListener(ev,()=>drag=false);
+document.getElementById('scatter').onclick=()=>target=target>.5?0:1;
+document.getElementById('bloom').onclick=()=>{target=0;open=1};
+})();
+</script></body></html>
